@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SISA - LAR DITOSO (Online Cloud + Backup)</title>
+    
+    <!-- FIREBASE COMPAT SCRIPTS -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-storage-compat.js"></script>
+
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 15px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); min-height: 100vh; }
+        .header-box { text-align: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 2px solid #007bff; position: relative; }
+        .main-title { color: #2c3e50; margin: 0; font-size: 18px; font-weight: 800; text-transform: uppercase; }
+        
+        .toolbar { display: flex; gap: 8px; justify-content: space-between; margin-bottom: 15px; flex-wrap: wrap; }
+        .btn-group { display: flex; gap: 5px; flex-wrap: wrap; }
+        
+        button { border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; color: white; transition: 0.2s; }
+        .btn-blue { background-color: #007bff; } 
+        .btn-green { background-color: #28a745; } 
+        .btn-red { background-color: #dc3545; } 
+        .btn-purple { background-color: #6f42c1; }
+        .btn-orange { background-color: #fd7e14; } 
+        .btn-dark { background-color: #343a40; }
+        .btn-teal { background-color: #20c997; }
+        
+        #login-overlay { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: #fff; z-index: 2000; 
+            display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; 
+        }
+        .login-btn { 
+            background: #4285F4; color: white; padding: 15px 30px; 
+            border-radius: 5px; font-size: 18px; cursor: pointer; 
+            display: flex; align-items: center; gap: 10px; border: none; 
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .login-btn:hover { background: #357ae8; }
+        
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .room-section { margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; }
+        .room-header { background: #e9ecef; padding: 8px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .bed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; padding: 10px; }
+        .card { border: 1px solid #eee; border-radius: 6px; overflow: hidden; cursor: pointer; position: relative; height: 130px; background: white; }
+        .card.vago { background: #f8f9fa; display: flex; align-items: center; justify-content: center; border-style: dashed; }
+        .card-img { width: 100%; height: 90px; object-fit: cover; transition: opacity 0.3s; }
+        .card-name { font-size: 10px; font-weight: bold; text-align: center; padding: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .badge { position: absolute; top: 0; left: 0; background: #007bff; color: white; font-size: 9px; padding: 2px 5px; border-bottom-right-radius: 4px; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 20px; border-radius: 8px; width: 90%; max-width: 400px; }
+        input, select { width: 100%; padding: 10px; margin: 5px 0 15px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        
+        /* Estilos para impressão do histórico */
+        @media print {
+            .toolbar, #login-overlay, .modal, .save-button-fixed { display: none !important; }
+            .container { box-shadow: none; }
+            .signatures-area { page-break-before: always; }
+        }
+        
+        /* Estilos específicos para as assinaturas */
+        .signatures-area {
+            margin-top: 30px;
+            border-top: 2px dashed #000;
+            padding-top: 20px;
+        }
+        
+        .signatures-grid {
+            display: flex;
+            gap: 40px;
+            justify-content: space-between;
+        }
+        
+        .sig-column {
+            flex: 1;
+        }
+        
+        .sig-title {
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #000;
+            padding-bottom: 5px;
+            font-size: 14px;
+        }
+        
+        .sig-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 2px 0;
+        }
+        
+        .sig-day {
+            background: #343a40;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: bold;
+            margin-right: 8px;
+            min-width: 25px;
+            text-align: center;
+        }
+        
+        .sig-field-name, .sig-field-sign {
+            flex: 1;
+            font-size: 9px;
+        }
+        
+        .sig-field-name span, .sig-field-sign span {
+            margin-right: 5px;
+            font-weight: bold;
+        }
+        
+        .sig-field-name::after, .sig-field-sign::after {
+            content: '';
+            display: inline-block;
+            width: 100%;
+            border-bottom: 1px solid #000;
+            margin-left: 5px;
+        }
+        
+        /* MELHORIAS PARA MOBILE */
+        @media (max-width: 768px) {
+            .card-img { width: 100%; height: 100px; object-fit: contain; background-color: #f8f9fa; }
+            .card { height: 140px; }
+            .card-name { font-size: 9px; padding: 3px; }
+            .bed-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 6px; }
+            
+            .signatures-grid {
+                flex-direction: column;
+                gap: 20px;
+            }
+        }
+        @media (max-width: 480px) {
+            .card-img { height: 90px; object-fit: contain; }
+            .card { height: 130px; }
+            .bed-grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 4px; }
+            .card-name { font-size: 8px; padding: 2px; }
+        }
+        @media (min-width: 769px) {
+            .card-img { object-fit: cover; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- TELA DE LOGIN -->
+<div id="login-overlay">
+    <h2 style="color:#333; margin-bottom:10px;">SISA - LAR DITOSO</h2>
+    <p style="color:#666; margin-bottom:30px;">Acesse para gerenciar os residentes.</p>
+    <button class="login-btn" onclick="fazerLogin()">
+        <span> 🔒 Entrar com Google</span>
+    </button>
+    <div id="loading-login" style="display:none; margin-top:20px;">
+        <div class="loader"></div>
+        <p>Autenticando...</p>
+    </div>
+    <div id="error-msg" style="color:red; margin-top:10px; display:none;"></div>
+</div>
+
+<div class="container" id="app-container" style="display:none;">
+    <div class="header-box">
+        <h1 class="main-title">SISA - LAR DITOSO (ONLINE)</h1>
+        <div id="status-indicator" style="position: absolute; right: 10px; top: 10px; font-size: 10px; font-weight: bold; color: #dc3545;"> Offline</div>
+        <div id="user-info" style="font-size: 11px; color: #666; margin-top: 5px;"></div>
+    </div>
+
+    <div class="toolbar">
+        <div class="btn-group">
+            <button class="btn-blue" onclick="abrirModalNovo()">+ Novo Residente</button>
+            <button class="btn-red" onclick="logout()">Sair</button>
+            <button class="btn-dark" onclick="gerarEstrutura()">REINICIAR</button>
+            <button class="btn-orange" onclick="limparDuplicatas()"> LIMPAR DUPLICATAS</button>
+        </div>
+        <div class="btn-group">
+            <button class="btn-purple" onclick="alternarModo('chamada')">Chamada</button>
+            <button class="btn-green" onclick="alternarModo('historico')">Histórico</button>
+            <button class="btn-orange" onclick="alternarModo('fotos')">FOTOS</button>
+            <button class="btn-blue" onclick="alternarModo('mapa')">Mapa</button>
+        </div>
+        <div class="btn-group">
+            <button class="btn-teal" onclick="salvarBackupNaNuvem()"> SALVAR BACKUP</button>
+            <button class="btn-green" onclick="carregarBackupDaNuvem()"> RESTAURAR</button>
+            <button class="btn-orange" onclick="listarBackups()"> LISTAR</button>
+            <button class="btn-red" onclick="document.getElementById('fileInput').click()"> ABRIR LOCAL</button>
+            <input type="file" id="fileInput" style="display:none;" accept=".json" onchange="carregarBackupLocal(this)">
+        </div>
+    </div>
+
+    <!-- ÁREA DO MAPA -->
+    <div id="area-mapa"><div id="rooms-container"></div></div>
+
+    <!-- ÁREA DA CHAMADA -->
+    <div id="area-chamada" style="display:none;">
+        <div style="background:#e9ecef; padding:10px; border-radius:5px; margin-bottom:10px;">
+            <label>Data:</label><input type="date" id="data-chamada" onchange="carregarChamadaDia()">
+        </div>
+        <div id="lista-chamada"></div>
+        <div style="position:fixed; bottom:0; left:0; width:100%; background:white; padding:15px; box-shadow:0 -2px 10px rgba(0,0,0,0.1); text-align:center;">
+            <button class="btn-green" style="width:100%; padding:12px;" onclick="salvarChamadaAtual()">💾 SALVAR CHAMADA</button>
+        </div>
+    </div>
+
+    <!-- ÁREA HISTÓRICO -->
+    <div id="area-historico" style="display:none;">
+        <h3>HISTÓRICO MENSAL</h3>
+        <div style="background: #e9ecef; padding: 10px; border-radius: 5px; margin-bottom: 15px;">
+            <label>Mês/Ano:</label><input type="month" id="mes-historico" onchange="gerarHistoricoMensal()">
+        </div>
+        <div id="conteudo-historico"></div>
+        <div style="text-align:center; margin-top:15px;">
+            <button class="btn-dark" onclick="imprimirHistorico()"> IMPRIMIR</button>
+        </div>
+    </div>
+
+    <!-- ÁREA FOTOS -->
+    <div id="area-fotos" style="display:none;">
+        <h3>RELAÇÃO NOMINAL COM FOTOS</h3>
+        <div id="lista-alfabetica"></div>
+    </div>
+</div>
+
+<!-- MODAL EDIÇÃO -->
+<div class="modal" id="modal-edicao">
+    <div class="modal-content">
+        <h3 id="modal-titulo">Residente</h3>
+        <input type="hidden" id="edit-id">
+        <label>Nome Completo:</label>
+        <input type="text" id="edit-nome">
+        <label>Quarto:</label>
+        <input type="number" id="edit-quarto">
+        <label>Leito:</label>
+        <input type="number" id="edit-leito">
+        <label>Foto (opcional):</label>
+        <input type="file" id="edit-foto" accept="image/*" onchange="previewFoto()">
+        <div id="preview-foto" style="text-align:center; margin-bottom:10px; min-height: 80px;"></div>
+        <button class="btn-green" style="width:100%" onclick="salvarResidente()">Salvar</button>
+        <button class="btn-red" style="width:100%; margin-top:5px;" onclick="fecharModal()">Cancelar</button>
+        <button class="btn-orange" style="width:100%; margin-top:5px; font-size:10px;" id="btn-desocupar" onclick="desocuparLeito()" style="display:none">Desocupar Leito</button>
+    </div>
+</div>
+
+<script>
+    // --- CONFIGURAÇÃO DO FIREBASE ---
+    const firebaseConfig = {
+        apiKey: "AIzaSyCJKZ4jkSrszuqkSaH6hq325d7yaowSlFA",
+        authDomain: "sisa-lar-ditoso-backup-6af26.firebaseapp.com",
+        projectId: "sisa-lar-ditoso-backup-6af26",
+        storageBucket: "sisa-lar-ditoso-backup-6af26.firebasestorage.app",
+        messagingSenderId: "908530441635",
+        appId: "1:908530441635:web:007abb388d28730dec8e16"
+    };
+
+    // Inicializar Firebase
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    let residentes = [];
+    let chamadaAtual = {};
+    let modoAtual = 'mapa';
+
+    // --- AUTENTICAÇÃO ---
+    auth.onAuthStateChanged(user => {
+        if (user) {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('app-container').style.display = 'block';
+            document.getElementById('user-info').innerText = `Olá, ${user.displayName}`;
+            carregarDados();
+            monitorarConexao();
+        } else {
+            document.getElementById('login-overlay').style.display = 'flex';
+            document.getElementById('app-container').style.display = 'none';
+        }
+    });
+
+    function fazerLogin() {
+        const loading = document.getElementById('loading-login');
+        const errorMsg = document.getElementById('error-msg');
+        loading.style.display = 'block';
+        errorMsg.style.display = 'none';
+        
+        const provider = new firebase.auth.GoogleAuthProvider();
+        
+        auth.signInWithPopup(provider)
+            .then((result) => {
+                loading.style.display = 'none';
+            })
+            .catch((error) => {
+                loading.style.display = 'none';
+                errorMsg.innerText = "Erro: " + error.message;
+                errorMsg.style.display = 'block';
+                alert("Erro ao fazer login: " + error.message);
+            });
+    }
+
+    function logout() {
+        if(confirm("Deseja sair?")) auth.signOut();
+    }
+
+    function monitorarConexao() {
+        const statusEl = document.getElementById('status-indicator');
+        setInterval(() => {
+            if (navigator.onLine) {
+                statusEl.innerText = " Online";
+                statusEl.style.color = "#28a745";
+            } else {
+                statusEl.innerText = " Offline";
+                statusEl.style.color = "#dc3545";
+            }
+        }, 5000);
+    }
+
+    // --- BANCO DE DADOS ---
+    function carregarDados() {
+        db.collection('residentes').onSnapshot(snapshot => {
+            residentes = [];
+            snapshot.forEach(doc => {
+                residentes.push({ id: doc.id, ...doc.data() });
+            });
+            removerDuplicatasLocais();
+            renderizarTudo();
+        }, error => {
+            console.error("Erro ao carregar dados:", error);
+            alert("Erro ao carregar dados do Firebase: " + error.message);
+        });
+    }
+
+    function removerDuplicatasLocais() {
+        const vistos = new Set();
+        const unicos = [];
+        residentes.forEach(r => {
+            const chave = `${r.quarto}-${r.leito}`;
+            if (!vistos.has(chave)) {
+                vistos.add(chave);
+                unicos.push(r);
+            }
+        });
+        if (unicos.length !== residentes.length) residentes = unicos;
+    }
+
+    async function limparDuplicatas() {
+        if (!confirm("Isso vai remover todas as duplicatas do Firebase. Deseja continuar?")) return;
+        try {
+            const snapshot = await db.collection('residentes').get();
+            const vistos = new Map();
+            const paraDeletar = [];
+            snapshot.forEach(doc => {
+                const data = doc.data();
+                const chave = `${data.quarto}-${data.leito}`;
+                if (vistos.has(chave)) paraDeletar.push(doc.ref);
+                else vistos.set(chave, doc.ref);
+            });
+            if (paraDeletar.length > 0 && confirm(`Encontradas ${paraDeletar.length} duplicatas. Remover?`)) {
+                const batch = db.batch();
+                paraDeletar.forEach(ref => batch.delete(ref));
+                await batch.commit();
+                alert("✅ Duplicatas removidas!");
+                location.reload();
+            }
+        } catch (error) {
+            alert("❌ Erro: " + error.message);
+        }
+    }
+
+    // --- INTERFACE ---
+    function alternarModo(modo) {
+        modoAtual = modo;
+        document.getElementById('area-mapa').style.display = 'none';
+        document.getElementById('area-chamada').style.display = 'none';
+        document.getElementById('area-historico').style.display = 'none';
+        document.getElementById('area-fotos').style.display = 'none';
+        
+        if (modo === 'mapa') { document.getElementById('area-mapa').style.display = 'block'; renderizarMapa(); }
+        else if (modo === 'chamada') { document.getElementById('area-chamada').style.display = 'block'; document.getElementById('data-chamada').valueAsDate = new Date(); carregarChamadaDia(); }
+        else if (modo === 'historico') { document.getElementById('area-historico').style.display = 'block'; document.getElementById('mes-historico').value = new Date().toISOString().slice(0, 7); gerarHistoricoMensal(); }
+        else if (modo === 'fotos') { document.getElementById('area-fotos').style.display = 'block'; gerarListaAlfabetica(); }
+    }
+
+    function renderizarTudo() {
+        if (modoAtual === 'mapa') renderizarMapa();
+        if (modoAtual === 'chamada') carregarChamadaDia();
+        if (modoAtual === 'historico') gerarHistoricoMensal();
+        if (modoAtual === 'fotos') gerarListaAlfabetica();
+    }
+
+    function renderizarMapa() {
+        const container = document.getElementById('rooms-container');
+        container.innerHTML = '';
+        if(residentes.length === 0) {
+            container.innerHTML = '<p style="text-align:center; padding:20px;">Nenhum residente encontrado. Clique em "+ Novo Residente" ou "REINICIAR".</p>';
+            return;
+        }
+        
+        const quartos = {};
+        residentes.forEach(r => {
+            if (!quartos[r.quarto]) quartos[r.quarto] = [];
+            quartos[r.quarto].push(r);
+        });
+
+        Object.keys(quartos).sort((a,b) => a-b).forEach(q => {
+            const section = document.createElement('div');
+            section.className = 'room-section';
+            section.innerHTML = `<div class="room-header"><span>QUARTO ${q}</span><button class="btn-blue" style="padding:2px 8px; font-size:10px;" onclick="adicionarLeitoVazio(${q})">+ Leito</button></div>`;
+            
+            const grid = document.createElement('div');
+            grid.className = 'bed-grid';
+            
+            quartos[q].sort((a,b) => a.leito - b.leito).forEach(r => {
+                const card = document.createElement('div');
+                card.className = r.ocupado ? 'card' : 'card vago';
+                card.onclick = () => abrirModalEdicao(r.id);
+                
+                if (r.ocupado) {
+                    card.innerHTML = `
+                        <div class="badge">L${r.leito}</div>
+                        <img src="${r.fotoUrl || 'https://via.placeholder.com/100'}" class="card-img" onclick="event.stopPropagation(); ampliarFoto('${r.fotoUrl || 'https://via.placeholder.com/100'}')">
+                        <div class="card-name">${r.nome}</div>
+                    `;
+                } else {
+                    card.innerHTML = `<div style="color:#aaa; font-weight:bold;">LEITO ${r.leito}<br>VAGO</div>`;
+                }
+                grid.appendChild(card);
+            });
+            section.appendChild(grid);
+            container.appendChild(section);
+        });
+    }
+
+    function ampliarFoto(fotoUrl) {
+        if (!fotoUrl || fotoUrl.includes('placeholder')) { alert("Esta foto ainda não foi carregada."); return; }
+        const modal = document.createElement('div');
+        modal.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 9999; display: flex; justify-content: center; align-items: center; cursor: pointer;`;
+        const img = document.createElement('img');
+        img.src = fotoUrl;
+        img.style.cssText = `max-width: 90%; max-height: 90%; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5);`;
+        modal.appendChild(img);
+        document.body.appendChild(modal);
+        modal.onclick = () => document.body.removeChild(modal);
+    }
+
+    // --- CHAMADA DIÁRIA ---
+    function carregarChamadaDia() {
+        const data = document.getElementById('data-chamada').value;
+        if (!data) return;
+        const lista = document.getElementById('lista-chamada');
+        lista.innerHTML = '<div style="text-align:center; padding:20px;">Carregando...</div>';
+        db.collection('chamadas').doc(data).get().then(doc => {
+            chamadaAtual = doc.exists ? doc.data().registros : {};
+            renderizarListaChamada();
+        }).catch(err => {
+            chamadaAtual = {};
+            renderizarListaChamada();
+        });
+    }
+
+    function renderizarListaChamada() {
+        const lista = document.getElementById('lista-chamada');
+        lista.innerHTML = '';
+        let ocupados = residentes.filter(r => r.ocupado).sort((a, b) => a.quarto - b.quarto || a.leito - b.leito);
+        if (ocupados.length === 0) { lista.innerHTML = '<div style="text-align:center; padding:40px; color:#666;">Nenhum residente ocupado.</div>'; return; }
+        
+        ocupados.forEach(r => {
+            const status = chamadaAtual[r.id] || '';
+            const div = document.createElement('div');
+            div.style.cssText = "display:flex; align-items:center; background:white; padding:10px; margin-bottom:8px; border-radius:6px; border:1px solid #eee;";
+            let btns = '';
+            ['P', 'F', 'A', 'H'].forEach(s => {
+                const active = status === s ? 'style="background:#343a40; color:white;"' : 'style="background:#eee; color:#333;"';
+                btns += `<button ${active} onclick="marcar('${r.id}', '${s}')" style="margin-right:5px; width:30px; height:30px; padding:0; border-radius:4px;">${s}</button>`;
+            });
+            div.innerHTML = `<img src="${r.fotoUrl || 'https://via.placeholder.com/50'}" style="width:40px; height:40px; border-radius:50%; margin-right:10px; object-fit:cover;"> <div style="flex:1;"><div style="font-weight:bold; font-size:14px;">${r.nome}</div><div style="font-size:11px; color:#666;">Q${r.quarto} - L${r.leito}</div></div><div>${btns}</div>`;
+            lista.appendChild(div);
+        });
+    }
+
+    function marcar(id, status) {
+        if (chamadaAtual[id] === status) delete chamadaAtual[id];
+        else chamadaAtual[id] = status;
+        renderizarListaChamada();
+    }
+
+    function salvarChamadaAtual() {
+        const data = document.getElementById('data-chamada').value;
+        if (!data) return alert("Selecione uma data");
+        db.collection('chamadas').doc(data).set({ registros: chamadaAtual, data }).then(() => alert("✅ Chamada salva!")).catch(err => alert("Erro: " + err.message));
+    }
+
+    // --- HISTÓRICO MENSAL ---
+    function gerarHistoricoMensal() {
+        const mesAno = document.getElementById('mes-historico').value;
+        if (!mesAno) return;
+        const [ano, mes] = mesAno.split('-');
+        const diasNoMes = new Date(ano, mes, 0).getDate();
+        const nomesMeses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+        const nomeMes = nomesMeses[parseInt(mes)-1];
+        const container = document.getElementById('conteudo-historico');
+        container.innerHTML = `<h3>HISTÓRICO - ${nomeMes.toUpperCase()}/${ano}</h3>`;
+        
+        let html = '<table style="width:100%; border-collapse:collapse; font-size:10px;"><thead><tr>';
+        html += '<th style="border:1px solid #ddd; padding:4px; background:#343a40; color:white;">NOME</th><th style="border:1px solid #ddd; padding:4px; background:#343a40; color:white;">Q</th><th style="border:1px solid #ddd; padding:4px; background:#343a40; color:white;">L</th>';
+        for (let d = 1; d <= diasNoMes; d++) {
+            const diaSemana = new Date(ano, mes-1, d).getDay();
+            const isFds = (diaSemana === 0 || diaSemana === 6);
+            const estilo = isFds ? 'background:#ffc107; color:#000;' : '';
+            html += `<th style="border:1px solid #ddd; padding:4px; ${estilo}">${d}</th>`;
+        }
+        html += '</tr></thead><tbody>';
+        
+        const ocupados = residentes.filter(r => r.ocupado).sort((a,b) => a.nome.localeCompare(b.nome));
+        let usarCorCinza = false;
+        ocupados.forEach(r => {
+            usarCorCinza = !usarCorCinza;
+            const classeCor = usarCorCinza ? 'background:#e2e6ea' : 'background:#ffffff';
+            html += `<tr style="${classeCor}" data-residente="${r.id}">`;
+            html += `<td style="border:1px solid #ddd; padding:4px;">${r.nome}</td><td style="border:1px solid #ddd; padding:4px;">${r.quarto}</td><td style="border:1px solid #ddd; padding:4px;">${r.leito}</td>`;
+            for (let d = 1; d <= diasNoMes; d++) {
+                const diaStr = d.toString().padStart(2, '0');
+                const dataBusca = `${ano}-${mes}-${diaStr}`;
+                
+                db.collection('chamadas').doc(dataBusca).get().then(doc => {
+                    if (doc.exists) {
+                        const registros = doc.data().registros || {};
+                        const status = registros[r.id] || '';
+                        const cor = getStatusColor(status);
+                        const cell = document.querySelector(`tr[data-residente="${r.id}"] td[data-dia="${d}"]`);
+                        if (cell) { cell.textContent = status; cell.style.color = cor; cell.style.fontWeight = 'bold'; }
+                    }
+                });
+                
+                const diaSemana = new Date(ano, mes-1, d).getDay();
+                const isFds = (diaSemana === 0 || diaSemana === 6);
+                const estilo = isFds ? 'background:#fff3cd;' : '';
+                html += `<td data-dia="${d}" style="border:1px solid #ddd; padding:4px; ${estilo}"></td>`;
+            }
+            html += `</tr>`;
+        });
+        for (let i = 1; i <= 20; i++) {
+            usarCorCinza = !usarCorCinza;
+            const classeCor = usarCorCinza ? 'background:#e2e6ea' : 'background:#ffffff';
+            html += `<tr style="${classeCor}"><td style="border:1px solid #ddd; padding:4px; color:#ccc; font-style:italic;">(Espaço vazio)</td><td></td><td></td>`;
+            for (let d = 1; d <= diasNoMes; d++) html += `<td style="border:1px solid #ddd; padding:4px;"></td>`;
+            html += `</tr>`;
+        }
+        html += '</tbody></table>';
+        container.innerHTML += html;
+        
+        // Adicionar área de assinaturas
+        adicionarAreaAssinaturas(diasNoMes);
+    }
+
+    // --- FUNÇÃO PARA ADICIONAR ÁREA DE ASSINATURAS ---
+    function adicionarAreaAssinaturas(diasNoMes) {
+        let htmlImpar = '';
+        let htmlPar = '';
+        
+        for (let d = 1; d <= diasNoMes; d++) {
+            const rowHtml = `
+                <div class="sig-row">
+                    <span class="sig-day">${d.toString().padStart(2, '0')}</span>
+                    <div class="sig-field-name"><span>Resp:</span></div>
+                    <div class="sig-field-sign"><span>Ass:</span></div>
+                </div>`;
+            
+            if (d % 2 === 0) {
+                htmlPar += rowHtml;
+            } else {
+                htmlImpar += rowHtml;
+            }
+        }
+        
+        const signaturesHTML = `
+            <div class="signatures-area">
+                <div class="signatures-grid">
+                    <div class="sig-column">
+                        <div class="sig-title">DIAS ÍMPARES</div>
+                        ${htmlImpar}
+                    </div>
+                    <div class="sig-column">
+                        <div class="sig-title">DIAS PARES</div>
+                        ${htmlPar}
+                    </div>
+                </div>
+            </div>`;
+        
+        document.getElementById('conteudo-historico').innerHTML += signaturesHTML;
+    }
+
+    function getStatusColor(status) {
+        switch(status) { case 'F': return '#dc3545'; case 'A': return '#d39e00'; case 'H': return '#17a2b8'; case 'P': return '#28a745'; default: return '#000'; }
+    }
+
+    // --- LISTA ALFABÉTICA ---
+    function gerarListaAlfabetica() {
+        const container = document.getElementById('lista-alfabetica');
+        container.innerHTML = '';
+        const ocupados = residentes.filter(r => r.ocupado).sort((a,b) => a.nome.localeCompare(b.nome));
+        ocupados.forEach(r => {
+            const item = document.createElement('div');
+            item.style.cssText = "background:white; border:1px solid #ddd; border-radius:6px; padding:8px; text-align:center; display:inline-block; margin:5px; width:120px;";
+            item.innerHTML = `<div style="background:#007bff; color:white; font-size:8px; padding:2px; border-radius:3px 3px 0 0;">Q${r.quarto} L${r.leito}</div><img src="${r.fotoUrl || 'https://via.placeholder.com/60'}" style="width:60px; height:60px; border-radius:50%; object-fit:cover; margin:5px auto;"><div style="font-size:9px; font-weight:bold; margin-bottom:3px;">${r.nome}</div>`;
+            container.appendChild(item);
+        });
+    }
+
+    // --- EDIÇÃO / CADASTRO ---
+    function abrirModalNovo() {
+        document.getElementById('modal-titulo').innerText = "Novo Residente";
+        document.getElementById('edit-id').value = '';
+        document.getElementById('edit-nome').value = '';
+        document.getElementById('edit-quarto').value = '';
+        document.getElementById('edit-leito').value = '';
+        document.getElementById('edit-foto').value = '';
+        document.getElementById('preview-foto').innerHTML = '';
+        document.getElementById('btn-desocupar').style.display = 'none';
+        document.getElementById('modal-edicao').style.display = 'flex';
+    }
+
+    function abrirModalEdicao(id) {
+        const r = residentes.find(x => x.id === id);
+        if (!r) return;
+        document.getElementById('modal-titulo').innerText = "Editar Residente";
+        document.getElementById('edit-id').value = r.id;
+        document.getElementById('edit-nome').value = r.nome;
+        document.getElementById('edit-quarto').value = r.quarto;
+        document.getElementById('edit-leito').value = r.leito;
+        document.getElementById('preview-foto').innerHTML = r.fotoUrl ? `<img src="${r.fotoUrl}" style="width:80px; border-radius:4px;">` : '';
+        document.getElementById('edit-foto').value = '';
+        document.getElementById('btn-desocupar').style.display = r.ocupado ? 'block' : 'none';
+        document.getElementById('modal-edicao').style.display = 'flex';
+    }
+
+    function fecharModal() {
+        document.getElementById('modal-edicao').style.display = 'none';
+    }
+
+    // --- FUNÇÃO DE PREVIEW DE FOTO ---
+    function previewFoto() {
+        const file = document.getElementById('edit-foto').files[0];
+        const preview = document.getElementById('preview-foto');
+        
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                preview.innerHTML = `<img src="${e.target.result}" style="width:80px; height:80px; border-radius:4px; object-fit:cover; border: 2px solid #007bff;">`;
+            }
+            reader.readAsDataURL(file);
+        } else {
+            preview.innerHTML = '';
+        }
+    }
+
+    async function salvarResidente() {
+        const id = document.getElementById('edit-id').value;
+        const nome = document.getElementById('edit-nome').value.trim();
+        const quarto = parseInt(document.getElementById('edit-quarto').value);
+        const leito = parseInt(document.getElementById('edit-leito').value);
+        const fotoFile = document.getElementById('edit-foto').files[0];
+
+        if (!nome) { alert("⚠️ Preencha o nome."); return; }
+        if (!quarto || quarto < 1) { alert("⚠️ Informe um quarto válido."); return; }
+        if (!leito || leito < 1) { alert("⚠️ Informe um leito válido."); return; }
+
+        const existente = residentes.find(r => r.quarto === quarto && r.leito === leito && r.id !== id);
+        if (existente) {
+            if (!confirm(`️ Já existe "${existente.nome}" neste leito. Deseja substituí-lo?`)) return;
+            try { await db.collection('residentes').doc(existente.id).delete(); } catch (e) { alert("Erro ao remover antigo: " + e.message); return; }
+        }
+
+        const saveButton = document.querySelector('#modal-edicao button.btn-green');
+        const originalText = saveButton.innerText;
+        saveButton.innerText = "💾 Salvando...";
+        saveButton.disabled = true;
+
+        try {
+            let fotoUrl = '';
+            let fotoUploadFalhou = false;
+            
+            if (fotoFile) {
+                if (fotoFile.size > 5 * 1024 * 1024) throw new Error("Foto muito grande (máx 5MB).");
+                try {
+                    const photoName = `${id || Date.now()}_${fotoFile.name.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+                    const ref = storage.ref(`fotos/${photoName}`);
+                    const metadata = { contentType: fotoFile.type };
+                    
+                    const uploadTask = ref.put(fotoFile, metadata);
+                    
+                    await new Promise((resolve, reject) => {
+                        uploadTask.on('state_changed', null, (error) => { console.error("Upload erro:", error); fotoUploadFalhou = true; reject(error); }, () => resolve());
+                    });
+                    
+                    if (!fotoUploadFalhou) fotoUrl = await uploadTask.snapshot.ref.getDownloadURL();
+                    
+                } catch (uploadError) {
+                    fotoUploadFalhou = true;
+                    if (!confirm(`Erro na foto: ${uploadError.message}. Salvar sem foto?`)) throw uploadError;
+                }
+            } else {
+                const residenteExistente = residentes.find(r => r.id === id);
+                if (residenteExistente && residenteExistente.fotoUrl) fotoUrl = residenteExistente.fotoUrl;
+            }
+
+            const dados = { nome, quarto, leito, ocupado: true, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+            if (fotoUrl) dados.fotoUrl = fotoUrl;
+            else if (!id) dados.fotoUrl = '';
+
+            if (id) await db.collection('residentes').doc(id).update(dados);
+            else {
+                const newRef = db.collection('residentes').doc();
+                dados.id = newRef.id;
+                await newRef.set(dados);
+            }
+            
+            fecharModal();
+            alert(fotoUploadFalhou ? "✅ Dados salvos (foto falhou)." : "✅ Residente salvo com sucesso!");
+            
+        } catch (error) {
+            alert("❌ Erro: " + error.message);
+        } finally {
+            saveButton.innerText = originalText;
+            saveButton.disabled = false;
+        }
+    }
+
+    function desocuparLeito() {
+        const id = document.getElementById('edit-id').value;
+        if (confirm("Tem certeza que deseja desocupar este leito? (Nome e foto serão apagados)")) {
+            db.collection('residentes').doc(id).update({
+                ocupado: false,
+                nome: '',
+                fotoUrl: '' 
+            }).then(() => {
+                fecharModal();
+            }).catch(error => alert("❌ Erro: " + error.message));
+        }
+    }
+
+    function adicionarLeitoVazio(quarto) {
+        const leitos = residentes.filter(r => r.quarto == quarto).map(r => parseInt(r.leito) || 0);
+        const proximoLeito = (leitos.length > 0 ? Math.max(...leitos) : 0) + 1;
+        const existente = residentes.find(r => r.quarto == quarto && r.leito == proximoLeito);
+        if (existente) { alert(`Leito ${proximoLeito} já existe.`); return; }
+        
+        const novoId = db.collection('residentes').doc().id;
+        db.collection('residentes').doc(novoId).set({ id: novoId, quarto: parseInt(quarto), leito: proximoLeito, ocupado: false, nome: '', fotoUrl: '' });
+        alert(`Leito ${proximoLeito} adicionado.`);
+    }
+
+    function gerarEstrutura() {
+        const qtdQuartos = prompt("Quantos QUARTOS?", "10");
+        if(!qtdQuartos) return;
+        const leitosPadrao = prompt("Média de leitos?", "4");
+        if(!leitosPadrao) return;
+        
+        if (confirm("ATENÇÃO: Isso vai APAGAR TODOS os dados atuais. Continuar?")) {
+            db.collection('residentes').get().then(snapshot => {
+                const batch = db.batch();
+                snapshot.forEach(doc => batch.delete(doc.ref));
+                batch.commit().then(() => {
+                    const novoBatch = db.batch();
+                    for (let q = 1; q <= parseInt(qtdQuartos); q++) {
+                        for (let l = 1; l <= parseInt(leitosPadrao); l++) {
+                            const novoId = db.collection('residentes').doc().id;
+                            novoBatch.set(db.collection('residentes').doc(novoId), { id: novoId, quarto: q, leito: l, ocupado: false, nome: '', fotoUrl: '' });
+                        }
+                    }
+                    return novoBatch.commit();
+                }).then(() => { alert("Estrutura reiniciada!"); location.reload(); });
+            });
+        }
+    }
+
+    // ========================================
+    // FUNÇÕES DE BACKUP
+    // ========================================
+    async function salvarBackupNaNuvem() {
+        try {
+            removerDuplicatasLocais();
+            const dadosBackup = { residentes, dataBackup: new Date().toISOString(), versao: "2.0", usuario: firebase.auth().currentUser?.email || 'anonimo' };
+            await db.collection('backups').doc(`backup_${Date.now()}`).set(dadosBackup);
+            alert('✅ Backup salvo!');
+        } catch (error) { alert('❌ Erro: ' + error.message); }
+    }
+
+    async function carregarBackupDaNuvem() {
+        try {
+            const backupsSnapshot = await db.collection('backups').orderBy('dataBackup', 'desc').limit(1).get();
+            if (backupsSnapshot.empty) { alert('Nenhum backup.'); return; }
+            const dadosBackup = backupsSnapshot.docs[0].data();
+            if (confirm(`Restaurar backup de ${new Date(dadosBackup.dataBackup).toLocaleString()}?`)) {
+                const batch = db.batch();
+                const snapshot = await db.collection('residentes').get();
+                snapshot.forEach(doc => batch.delete(doc.ref));
+                await batch.commit();
+                const restoreBatch = db.batch();
+                dadosBackup.residentes.forEach(residente => restoreBatch.set(db.collection('residentes').doc(residente.id), residente));
+                await restoreBatch.commit();
+                alert('✅ Restaurado!'); location.reload();
+            }
+        } catch (error) { alert('❌ Erro: ' + error.message); }
+    }
+
+    async function listarBackups() {
+        try {
+            const snapshots = await db.collection('backups').orderBy('dataBackup', 'desc').limit(5).get();
+            if (snapshots.empty) { alert('Nenhum backup.'); return; }
+            let msg = 'BACKUPS:\n\n';
+            snapshots.docs.forEach((d, i) => msg += `${i+1}. ${new Date(d.data().dataBackup).toLocaleString()} - ${d.data().usuario}\n`);
+            alert(msg);
+        } catch (e) { alert('Erro: ' + e.message); }
+    }
+
+    function carregarBackupLocal(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                let dados = JSON.parse(e.target.result);
+                let listaResidentes = [];
+                if (dados.residentes && Array.isArray(dados.residentes)) listaResidentes = dados.residentes;
+                else if (dados.mapa && Array.isArray(dados.mapa)) listaResidentes = dados.mapa.map(item => ({ id: item.id || `imp_${Date.now()}`, nome: item.nome || '', quarto: parseInt(item.quarto)||1, leito: parseInt(item.leito)||1, ocupado: (item.status==='ocupado'||item.ocupado===true), fotoUrl: item.img||item.fotoUrl||'', updatedAt: new Date().toISOString() }));
+                else if (Array.isArray(dados)) listaResidentes = dados.map(item => ({ id: item.id || `imp_${Date.now()}`, nome: item.nome || '', quarto: parseInt(item.quarto)||1, leito: parseInt(item.leito)||1, ocupado: (item.status==='ocupado'||item.ocupado===true), fotoUrl: item.img||item.fotoUrl||'', updatedAt: new Date().toISOString() }));
+                else throw new Error("Formato inválido.");
+
+                if (confirm(`Importar ${listaResidentes.length} residentes?`)) {
+                    const batch = db.batch();
+                    listaResidentes.forEach(residente => {
+                        if (!residente.id) residente.id = db.collection('residentes').doc().id;
+                        batch.set(db.collection('residentes').doc(residente.id), residente);
+                    });
+                    batch.commit().then(() => { alert('✅ Importado!'); location.reload(); });
+                }
+            } catch (err) { alert("❌ Erro: " + err.message); }
+        };
+        reader.readAsText(file);
+    }
+
+    // Função para imprimir o histórico
+    function imprimirHistorico() {
+        window.print();
+    }
+</script>
+</body>
+</html>
